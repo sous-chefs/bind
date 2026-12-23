@@ -14,6 +14,13 @@ This file is used to list changes made in each version of the bind cookbook.
 * Migrate the cookbook to a full custom-resource-only public API.
 * Move integration examples into `test/cookbooks/test`.
 
+## [4.1.0](https://github.com/sous-chefs/bind/compare/bind-v4.0.0...bind-v4.1.0) (2026-12-23)
+
+
+### Features
+
+* reload BIND instances and configure cache policies ([#213](https://github.com/sous-chefs/bind/issues/213)) ([2a27b08](https://github.com/sous-chefs/bind/commit/2a27b08ab8d0206748d39f21f0d362225e79af9b))
+
 ## [4.0.0](https://github.com/sous-chefs/bind/compare/bind-v3.5.0...bind-v4.0.0) (2026-05-20)
 
 
