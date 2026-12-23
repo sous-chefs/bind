@@ -53,7 +53,7 @@ action_class do
       group service_resource.run_group
       mode '0644'
       action new_resource.action
-      notifies :restart, "bind_service[#{service_resource.name}]", :delayed
+      notifies service_resource.config_change_action, "bind_service[#{service_resource.name}]", :delayed
     end
   end
 

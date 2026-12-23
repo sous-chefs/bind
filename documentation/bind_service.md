@@ -33,3 +33,10 @@ bind_service 'default' do
   action [:create, :start]
 end
 ```
+
+## Reload policy
+
+Set `config_change_action :reload` on the service to reload after options,
+configuration or primary zone changes. The default is `:restart`. The
+`:reload` action starts a stopped service before requesting a reload.
+Changes to the daemon environment or AppArmor still require a restart.

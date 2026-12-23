@@ -64,3 +64,15 @@ bind_config 'default' do
   ]
 end
 ```
+
+## Named options and includes
+
+Use `recursion`, `minimal_responses` and `empty_zones_enable` for boolean options.
+Set `max_cache_ttl` or `max_ncache_ttl` in seconds, including zero. Set
+`recursive_clients` and `tcp_clients` to positive client limits. Explicit
+properties override matching raw options. A final semicolon is optional.
+
+Includes can be absolute or relative to the service configuration directory.
+Each list retains the first occurrence of a path. The main file includes
+the actual `options_file`. Statistics channels accept string or symbol keys,
+and `allow` accepts a single address or an array of ACL entries.

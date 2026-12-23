@@ -63,7 +63,7 @@ describe 'test::default' do
 
     it 'notifies bind service' do
       config_template = chef_run.template('/etc/named/named.options')
-      expect(config_template).to notify('bind_service[default]').to(:restart)
+      expect(config_template).to notify('bind_service[default]').to(:reload)
     end
   end
 
@@ -131,7 +131,7 @@ describe 'test::default' do
 
     it 'notifies service[bind]' do
       config_template = chef_run.template('/etc/bind/named.options')
-      expect(config_template).to notify('bind_service[default]').to(:restart)
+      expect(config_template).to notify('bind_service[default]').to(:reload)
     end
   end
 end
