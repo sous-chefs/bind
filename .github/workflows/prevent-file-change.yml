@@ -1,14 +1,33 @@
 ---
-name: 'Prevent file change'
+name: prevent-file-change
 
 "on":
-  pull_request_target:
+  pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: read
 
 jobs:
   prevent-file-change:
-    uses: sous-chefs/.github/.github/workflows/prevent-file-change.yml@v9.0.4
-    permissions:
-      pull-requests: write
-    secrets:
-      token: ${{ secrets.GITHUB_TOKEN }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check protected files without checking out PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          case "$PR_AUTHOR" in
+            bmhughes|damacus|kitchen-porter|MarkGibbons|ramereth|Stromweld|xorima|'renovate[bot]') exit 0 ;;
+          esac
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          EXPECTED=$(gh api "$pr" --jq .changed_files)
+          gh api --paginate --slurp "$pr/files?per_page=100" |
+            jq -e --argjson expected "$EXPECTED" '
+              add | length == $expected and
+              all(.[] | (.filename, .previous_filename?) | strings;
+                  (. == "metadata.rb" or startswith(".github/workflows/")) | not)
+            '
