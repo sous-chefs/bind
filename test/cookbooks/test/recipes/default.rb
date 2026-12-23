@@ -3,6 +3,7 @@
 include_recipe 'test::disable_resolved'
 
 bind_service 'default' do
+  config_change_action :reload
   action [:create, :start]
 end
 
@@ -10,9 +11,11 @@ bind_config 'default' do
   controls ['inet 127.0.0.1 port 953 allow { 127.0.0.1; }']
   options [
     'allow-query { trusted-nets; }',
-    'recursion yes',
+
     'allow-recursion { trusted-nets; }',
   ]
+  recursion true
+  max_cache_ttl 600
   statistics_channel address: '127.0.0.1', port: 8080, allow: '127.0.0.1'
   action :create
 end

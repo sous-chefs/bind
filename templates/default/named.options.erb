@@ -58,11 +58,11 @@ logging {
   <% end -%>
 };
 <% end %>
-<% if @statistics_channel %>
+<% unless @statistics_channel.empty? %>
 
 statistics-channels {
   <% @statistics_channel.each do |channel| %>
-  inet <%= channel[:address] %> port <%= channel[:port] -%><% if channel[:allow] -%> allow { <%= channel[:allow] %>; }<% end -%>;
+  inet <%= channel[:address] %> port <%= channel[:port] -%><% unless Array(channel[:allow]).empty? -%> allow { <%= Array(channel[:allow]).join('; ') %>; }<% end -%>;
   <% end %>
 };
 <% end %>

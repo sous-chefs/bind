@@ -3,6 +3,18 @@
 provides :bind_config
 unified_mode true
 
+%i(recursion minimal_responses empty_zones_enable).each do |key|
+  property key, [true, false]
+end
+
+%i(max_cache_ttl max_ncache_ttl).each do |key|
+  property key, Integer, callbacks: { 'must be nonnegative' => proc { |n| n >= 0 } }
+end
+
+%i(recursive_clients tcp_clients).each do |key|
+  property key, Integer, callbacks: { 'must be positive' => proc(&:positive?) }
+end
+
 property :additional_config_files, Array,
           default: [],
           description: 'Array of additional config files to include in named.conf'
@@ -75,6 +87,24 @@ include BindCookbook::Helpers
 
 action_class do
   include BindCookbook::Helpers
+
+  def named_options
+    values = %i(recursion minimal_responses empty_zones_enable max_cache_ttl max_ncache_ttl recursive_clients tcp_clients).each_with_object({}) do |key, result|
+      value = new_resource.public_send(key)
+      next if value.nil?
+      result[key.to_s.tr('_', '-')] = { true => 'yes', false => 'no' }.fetch(value, value)
+    end
+    raw = new_resource.options.map { |line| line.rstrip.delete_suffix(';') }
+    raw.reject { |line| values.key?(line.split.first.to_s.downcase) } + values.map { |key, value| "#{key} #{value}" }
+  end
+
+  def include_paths(files, directory)
+    files.flatten.map do |file|
+      path = file.start_with?('/') ? file : ::File.join(directory, file)
+      next path unless new_resource.chroot
+      ::File.join('/', path.delete_prefix("#{new_resource.chroot_dir}/"))
+    end.uniq
+  end
 end
 
 # Deprecation: support for adding the query log through the same interface
@@ -95,17 +125,8 @@ action :create do
     'using `bind_logging_channel` and `bind_logging_category`'.dup
   ) if new_resource.query_log
 
-  additional_config_files = ['named.options']
-  unless new_resource.additional_config_files.empty?
-    additional_config_files =
-      additional_config_files.push(new_resource.additional_config_files)
-  end
-
-  per_view_additional_config_files = ['named.rfc1912.zones']
-  unless new_resource.per_view_additional_config_files.empty?
-    per_view_additional_config_files =
-      per_view_additional_config_files.push(new_resource.per_view_additional_config_files)
-  end
+  additional_config_files = [new_resource.options_file, *new_resource.additional_config_files]
+  per_view_additional_config_files = ['named.rfc1912.zones', *new_resource.per_view_additional_config_files]
 
   template ::File.join(bind_service.sysconfdir, 'named.rfc1912.zones') do
     owner bind_service.run_user
@@ -160,7 +181,7 @@ action :create do
       )
       action :nothing
       delayed_action :create
-      notifies :restart, 'bind_service[default]', :delayed
+      notifies :restart, "bind_service[#{bind_service.name}]", :delayed
       cookbook 'bind'
       source 'default.bind9.erb'
       only_if { platform_family?('debian') }
@@ -186,7 +207,7 @@ action :create do
     execute 'reload_named_apparmor_profile' do
       command '/sbin/apparmor_parser -r -T -W /etc/apparmor.d/usr.sbin.named'
       action :nothing
-      notifies :restart, 'bind_service[default]', :delayed
+      notifies :restart, "bind_service[#{bind_service.name}]", :delayed
       only_if { ::File.exist?('/sbin/apparmor_parser') && ::File.exist?('/sys/kernel/security/apparmor/profiles') }
     end
 
@@ -201,13 +222,7 @@ action :create do
       logging_categories = [LoggingCategory.new('queries', ['b_query'])]
     end
 
-    if new_resource.statistics_channel
-      statistics_channel = if new_resource.statistics_channel.is_a?(Array)
-                             new_resource.statistics_channel
-                           else
-                             [].push(new_resource.statistics_channel)
-                           end
-    end
+    statistics_channel = [new_resource.statistics_channel].flatten.compact.map { |channel| channel.transform_keys(&:to_sym) }
 
     template new_resource.options_file do
       owner bind_service.run_user
@@ -219,7 +234,7 @@ action :create do
         ipv6_listen: new_resource.ipv6_listen,
         pid_file: default_property_for(:pid_file, new_resource.chroot),
         session_keyfile: default_property_for(:session_keyfile, new_resource.chroot),
-        options: new_resource.options,
+        options: named_options,
         statistics_channel: statistics_channel,
         logging_channels: logging_channels,
         logging_categories: logging_categories,
@@ -227,7 +242,7 @@ action :create do
       )
       action :nothing
       delayed_action :create
-      notifies :restart, 'bind_service[default]', :delayed
+      notifies bind_service.config_change_action, "bind_service[#{bind_service.name}]", :delayed
       cookbook 'bind'
       source 'named.options.erb'
     end
@@ -237,7 +252,7 @@ action :create do
       group bind_service.run_group
       mode '0644'
       variables(
-        additional_config_files: additional_config_files.flatten,
+        additional_config_files: include_paths(additional_config_files, sysconfdir),
         sysconfdir: sysconfdir,
         primaries: new_resource.primaries,
         primary_zones: [],
@@ -248,12 +263,12 @@ action :create do
         servers: [],
         keys: [],
         views: [],
-        per_view_additional_config_files: per_view_additional_config_files.flatten,
+        per_view_additional_config_files: include_paths(per_view_additional_config_files, sysconfdir),
         bind_version: bind_version
       )
       action :nothing
       delayed_action :create
-      notifies :restart, 'bind_service[default]', :immediately
+      notifies bind_service.config_change_action, "bind_service[#{bind_service.name}]", :immediately
       cookbook 'bind'
       source 'named.conf.erb'
     end

@@ -3,6 +3,8 @@
 provides :bind_service
 unified_mode true
 
+property :config_change_action, Symbol, equal_to: [:restart, :reload], default: :restart
+
 property :chroot_dir, [String, nil],
           default: lazy { default_property_for(:chroot_dir, chroot) },
           description: 'Define the chrooted base directory'
@@ -207,5 +209,11 @@ end
 action :restart do
   service new_resource.service_name do
     action :restart
+  end
+end
+
+action :reload do
+  service new_resource.service_name do
+    action [:start, :reload]
   end
 end

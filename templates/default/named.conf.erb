@@ -3,7 +3,7 @@
 <% unless @additional_config_files.nil? || @additional_config_files.empty? -%>
 
 <% @additional_config_files.each do |file| -%>
-include "<%= "#{@sysconfdir}/#{file}" %>";
+include "<%= file %>";
 <% end -%>
 <% end -%>
 <% unless @primaries.nil? || @primaries.empty? -%>
@@ -45,7 +45,7 @@ key "<%= key.name %>" {
 <% @views.each do |view| %>
 view "<%= view.name %>" {
   <% @per_view_additional_config_files.each do |file| -%>
-  include "<%= "#{@sysconfdir}/#{file}" %>";
+  include "<%= file %>";
   <% end -%>
 <% unless view.match_clients.empty? -%>
 
@@ -92,7 +92,7 @@ view "<%= view.name %>" {
 <% end %>
 <% else %>
 <% @per_view_additional_config_files.each do |file| -%>
-include "<%= "#{@sysconfdir}/#{file}" %>";
+include "<%= file %>";
 <% end -%>
 <%=
   render "_zones.erb", cookbook: 'bind', variables: {
